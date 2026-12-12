@@ -90,4 +90,3 @@ The window must stay open and the computer on, or monitoring stops.
 Only Binance was verified live. Shop sources depend on each site, and big marketplaces often block scripts.
 A price that cannot be read shows up as an error in status, never as a fake number.
 
-Send me a product URL and the error text, and I will give you the exact settings.
