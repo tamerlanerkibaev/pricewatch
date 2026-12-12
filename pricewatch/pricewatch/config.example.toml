@@ -1,0 +1,110 @@
+# Copy to config.toml and edit:  cp config.example.toml config.toml
+
+[settings]
+db_path = "pricewatch.db"
+interval_seconds = 300      # how often to poll each item (can be overridden per item)
+cycle_jitter_pct = 20       # ±20% random spread so requests don't fire "on the clock"
+retention_days = 180        # how long to keep price history
+fail_alert_after = 5        # after N consecutive failures a "source unavailable" service alert is sent
+log_level = "INFO"
+
+[http]
+timeout = 10                # seconds per request
+max_retries = 3             # retries on timeout / network error / 408, 429, 5xx
+backoff_base = 2.0          # retry delay = base^attempt (with jitter)
+min_delay = 2.0             # pause between requests to ONE host: random in [min_delay, max_delay]
+max_delay = 5.0
+breaker_threshold = 5       # this many failed requests in a row and the host is left alone for a while
+breaker_cooldown = 300
+# user_agents = ["Mozilla/5.0 ..."]          # your own User-Agent pool (built-in browser profiles by default)
+# proxies = ["${PROXY_URL}"]                 # proxy rotation (optional); keep credentials in .env
+
+[anomaly]
+window = 100                # how many latest history points to use for the mean and σ
+min_points = 8              # minimum points before z-score and the "average price" are used
+z_threshold = 3.0           # |z| >= 3 is a statistical anomaly
+min_dev_pct = 2.0           # ...but only if the deviation from the mean is at least 2%
+jump_pct = 10.0             # sharp jump: change vs. the previous price >= 10%
+
+[alerts]
+cooldown_minutes = 60       # don't repeat an alert of the same kind for an item more often than this
+rearm_pct = 2.0             # ...unless the price became at least 2% better than the last alert
+
+[notify.console]
+enabled = true
+
+[notify.telegram]
+enabled = false
+# keep the token and chat id in environment variables / .env:
+#   TELEGRAM_BOT_TOKEN=123:abc   TELEGRAM_CHAT_ID=123456789
+bot_token_env = "TELEGRAM_BOT_TOKEN"
+chat_id_env = "TELEGRAM_CHAT_ID"
+
+[notify.webhook]
+enabled = false
+url = "https://example.com/hook"
+
+# ====================================================================== items
+
+# --- Crypto on Binance (public API): alert when the price falls to the target ---
+[[items]]
+id = "btc"
+name = "Bitcoin"
+source = "binance"
+symbol = "BTCUSDT"
+target_price = 60000
+interval_seconds = 60
+
+# --- Crypto on CoinGecko: target upwards (e.g. to take profit) ---
+[[items]]
+id = "eth-up"
+name = "Ethereum"
+source = "coingecko"
+coin_id = "ethereum"
+vs_currency = "usd"
+target_price = 5000
+target_direction = "above"
+
+# --- Shop with schema.org markup (many sites): discount >= 15% off the average price ---
+[[items]]
+id = "headphones"
+name = "XM5 headphones"
+source = "jsonld"
+url = "https://shop.example.com/product/xm5"
+currency = "USD"
+target_discount_pct = 15
+exclude_keywords = ["used", "refurbished", "case"]
+
+# --- Listing in a JSON API: several offers, filters and deduplication ---
+[[items]]
+id = "iphone"
+name = "iPhone 15 128GB"
+source = "json"
+url = "https://api.example.com/search?q=iphone+15"
+list_path = "data.items"        # where the array of offers lives
+title_key = "title"
+price_key = "price"
+old_price_key = "old_price"     # if present, the discount is computed from it
+seller_key = "seller"
+id_key = "sku"                  # duplicates are collapsed by this key
+currency = "USD"
+target_price = 650
+target_discount_pct = 10
+include_keywords = ["iphone 15", "128"]          # ALL of them must appear in the title
+exclude_keywords = ["pro", "plus", "case", "screen protector", "used"]
+exclude_regex = ['\brefurb', '\bopen[- ]box']
+min_price = 300                                   # drop junk such as $5 accessories
+
+# --- Plain HTML without markup: price and cards are defined with regular expressions ---
+[[items]]
+id = "gpu"
+name = "RTX 4070"
+source = "html"
+url = "https://store.example.com/gpu"
+item_regex = '<div class="card".*?</div>\s*</div>'    # splits a listing into cards
+title_regex = '<h3[^>]*>(.*?)</h3>'
+price_regex = 'class="price"[^>]*>([^<]+)<'
+old_price_regex = 'class="old-price"[^>]*>([^<]+)<'
+url_regex = 'href="([^"]+)"'
+target_price = 550
+exclude_keywords = ["ti", "super"]

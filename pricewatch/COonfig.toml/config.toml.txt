@@ -1,0 +1,6 @@
+﻿[[items]]
+id = "btc"
+name = "Bitcoin"
+source = "binance"
+symbol = "BTCUSDT"
+target_price = 999999

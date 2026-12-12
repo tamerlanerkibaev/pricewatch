@@ -1,0 +1,7 @@
+[[items]]
+id = "btc"
+name = "Bitcoin"
+source = "binance"
+symbol = "BTCUSDT"
+target_price = 45000
+interval_seconds = 60
